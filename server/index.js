@@ -698,48 +698,6 @@ app.delete('/api/push-subscription', async (req, res) => {
   }
 });
 
-// 通知が届くか・どう見えるかを本人が確かめるためのテスト通知。連打できないよう回数を制限する
-const pushTestLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 5,
-  message: { error: 'too_many_requests' },
-  standardHeaders: true,
-  legacyHeaders: false,
-});
-
-app.post('/api/push-test', pushTestLimiter, async (req, res) => {
-  try {
-    const user = await getAuthUser(req);
-    if (!user) return res.status(401).json({ error: 'unauthorized' });
-
-    const row = await db.get('SELECT subscription_json FROM push_subscriptions WHERE user_id = ?', user.id);
-    if (!row) return res.status(404).json({ error: 'not_subscribed' });
-
-    try {
-      await webpush.sendNotification(
-        JSON.parse(row.subscription_json),
-        JSON.stringify({
-          title: 'SubNote のテスト通知',
-          body: '更新日が近づくと、このように通知が届きます',
-          icon: '/icon-192.png',
-          url: '/app',
-        })
-      );
-    } catch (e) {
-      // 端末側で購読が無効になっている（通知をブロックした・アプリを削除した等）
-      if (e.statusCode === 410 || e.statusCode === 404) {
-        await db.run('DELETE FROM push_subscriptions WHERE user_id = ?', user.id);
-        return res.status(410).json({ error: 'subscription_expired' });
-      }
-      throw e;
-    }
-    return res.status(204).send();
-  } catch (error) {
-    console.error(error);
-    return res.status(500).json({ error: 'server_error' });
-  }
-});
-
 // 未定義の API パスは SPA フォールバックに飲ませず JSON 404 を返す
 app.all('/api/*', (_req, res) => {
   res.status(404).json({ error: 'not_found' });
