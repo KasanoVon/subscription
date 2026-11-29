@@ -53,7 +53,9 @@ self.addEventListener('push', (event) => {
     self.registration.showNotification(data.title ?? 'SubNote', {
       body: data.body ?? '',
       icon: data.icon ?? '/icon-192.png',
-      badge: '/icon-192.png',
+      // 上部（ステータスバー）のアイコン。Android は透明でない部分の形だけを白く表示するため、
+      // 不透明なアプリアイコンだと白い四角になる。透明な背景に線で描いた専用の画像を使う
+      badge: '/badge-96.png',
       data: { url: data.url ?? '/app' },
     })
   );
