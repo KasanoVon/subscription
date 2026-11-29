@@ -110,5 +110,31 @@ export function usePushNotifications(authToken: string) {
     }
   }
 
-  return { supported, permission, subscribed, loading, subscribe, unsubscribe };
+  // サーバーからこの端末（最後に通知をオンにした端末）にテスト通知を送る
+  async function sendTest(): Promise<'ok' | 'not_subscribed' | 'expired' | 'too_many' | 'error'> {
+    if (!supported) return 'error';
+    try {
+      // 通知の見た目（Service Worker）が古いままにならないよう、先に最新版を取りに行く
+      const reg = await navigator.serviceWorker.ready;
+      await reg.update().catch(() => {});
+
+      const res = await fetch(`${API_BASE}/api/push-test`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: authToken ? { Authorization: `Bearer ${authToken}` } : {},
+      });
+      if (res.ok) return 'ok';
+      if (res.status === 404) return 'not_subscribed';
+      if (res.status === 410) {
+        setSubscribed(false);
+        return 'expired';
+      }
+      if (res.status === 429) return 'too_many';
+      return 'error';
+    } catch {
+      return 'error';
+    }
+  }
+
+  return { supported, permission, subscribed, loading, subscribe, unsubscribe, sendTest };
 }

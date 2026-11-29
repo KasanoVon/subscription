@@ -44,6 +44,24 @@ export function Header({ onAddClick }: HeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const push = usePushNotifications(authState.token ?? '');
+  const [testSending, setTestSending] = useState(false);
+  const [testMessage, setTestMessage] = useState('');
+
+  async function handleTestPush() {
+    setTestSending(true);
+    setTestMessage('');
+    const result = await push.sendTest();
+    setTestSending(false);
+    setTestMessage(
+      {
+        ok: 'テスト通知を送りました。数秒で届きます（最後に通知をオンにした端末に届きます）',
+        not_subscribed: 'サーバーに通知の登録がありません。通知を一度オフにして、もう一度オンにしてください',
+        expired: 'この端末の通知の登録が切れていました。通知をもう一度オンにしてください',
+        too_many: 'テスト通知は15分に5回までです。少し待ってからお試しください',
+        error: '送信に失敗しました。しばらく経ってからお試しください',
+      }[result]
+    );
+  }
 
   function setCurrency(c: Currency) {
     dispatch({ type: 'SET_DISPLAY_CURRENCY', payload: c });
@@ -242,6 +260,28 @@ export function Header({ onAddClick }: HeaderProps) {
                           />
                         </button>
                       </div>
+                    )}
+                  </div>
+                )}
+
+                {/* テスト通知。ボタンは通知がオンのときだけ。結果の文は、登録切れで通知がオフに
+                    なってボタンが消えた場合も読めるよう、ボタンとは別に出す */}
+                {push.supported && ((push.subscribed && push.permission !== 'denied') || testMessage) && (
+                  <div style={{ padding: '8px 14px', borderBottom: '1px dashed var(--pencil-line)' }}>
+                    {push.subscribed && push.permission !== 'denied' && (
+                      <button
+                        className="p-btn p-btn--ghost p-btn--sm"
+                        onClick={handleTestPush}
+                        disabled={testSending}
+                        style={{ padding: '4px 0', boxShadow: 'none', fontSize: '0.88rem' }}
+                      >
+                        {testSending ? '送信中...' : '🔔 テスト通知を送る'}
+                      </button>
+                    )}
+                    {testMessage && (
+                      <p style={{ fontSize: '0.75rem', color: 'var(--ink-light)', lineHeight: 1.5, marginTop: '2px', maxWidth: '220px' }}>
+                        {testMessage}
+                      </p>
                     )}
                   </div>
                 )}
