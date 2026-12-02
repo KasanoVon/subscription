@@ -13,6 +13,7 @@ import cron from 'node-cron';
 import { addDaysToDateStr, getTodayJST, advanceToCurrent } from './dates.js';
 import { buildCalendar } from './calendar.js';
 import { renderAppPage } from './pages.js';
+import { isValidSecret, parseNotifyBody } from './watchman.js';
 
 const PORT = Number(process.env.PORT ?? 8787);
 const SESSION_DAYS = 30;
@@ -695,6 +696,44 @@ app.delete('/api/push-subscription', async (req, res) => {
   } catch (error) {
     console.error(error);
     return res.status(500).json({ error: 'server_error' });
+  }
+});
+
+// 見張り番（watchman）からの通知を、WATCHMAN_NOTIFY_USERNAME のユーザーの端末へ Web Push で送る。
+// 環境変数が未設定なら受け口自体を無効（404）にする
+app.post('/api/internal/notify', async (req, res) => {
+  const secret = process.env.WATCHMAN_SECRET ?? '';
+  const username = process.env.WATCHMAN_NOTIFY_USERNAME ?? '';
+  if (!secret || !username) return res.status(404).json({ error: 'not_found' });
+  if (!isValidSecret(req.get('x-watchman-secret'), secret)) {
+    return res.status(401).json({ error: 'unauthorized' });
+  }
+
+  const message = parseNotifyBody(req.body);
+  if (!message) return res.status(400).json({ error: 'invalid_body' });
+
+  try {
+    const row = await db.get(
+      `SELECT ps.subscription_json
+       FROM push_subscriptions ps
+       JOIN users u ON u.id = ps.user_id
+       WHERE u.username = ?`,
+      username
+    );
+    if (!row) return res.status(409).json({ error: 'no_push_subscription' });
+
+    await webpush.sendNotification(
+      JSON.parse(row.subscription_json),
+      JSON.stringify({ ...message, icon: '/icon-192.png', url: '/app' })
+    );
+    return res.status(204).send();
+  } catch (error) {
+    // 購読切れ（404/410）の削除は毎朝の cron に任せ、ここでは消さない
+    console.error('[Watchman] 通知の送信エラー:', error.statusCode ?? '', error.message);
+    if (error.statusCode === 404 || error.statusCode === 410) {
+      return res.status(410).json({ error: 'push_subscription_expired' });
+    }
+    return res.status(502).json({ error: 'push_failed' });
   }
 });
 
