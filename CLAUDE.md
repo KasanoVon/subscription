@@ -73,6 +73,7 @@ npm test
   - 保存済みの `nextBillingDate` はアプリを開いたときにしか進まないため、判定前に `server/dates.js` の `advanceToCurrent()` で周期ぶん進める（クライアントの `advanceOverdueDates` と同じ結果になることをテストで保証）
 - Android アプリ（Capacitor の WebView）は通常 Push API を持たないため Web Push は届かない見込み（実機未確認）。その場合 `usePushNotifications` の `supported` が false になり、ユーザーメニューの「更新通知」も表示されない
 - 環境変数: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_EMAIL`（省略時は DB 管理）
+- 見張り番（別リポジトリ `KasanoVon/watchman`）からの通知の受け口: `POST /api/internal/notify`。ヘッダー `X-Watchman-Secret` が `WATCHMAN_SECRET` と一致したときだけ、`WATCHMAN_NOTIFY_USERNAME` のユーザーの端末へ `{ title, body }` を送る。どちらかの変数が未設定なら 404（無効）。端末未登録は 409、購読切れは 410（削除は毎朝の cron に任せる）
 - フック: `src/hooks/usePushNotifications.ts`
 
 ---
@@ -123,6 +124,8 @@ npm test
 | `VAPID_PUBLIC_KEY` | Web Push VAPID 公開鍵（省略時は DB 管理） | - |
 | `VAPID_PRIVATE_KEY` | Web Push VAPID 秘密鍵（省略時は DB 管理） | - |
 | `VAPID_EMAIL` | Web Push 連絡先メール | `noreply@subnote.app` |
+| `WATCHMAN_SECRET` | 見張り番からの通知の受け口の合言葉（未設定なら受け口は無効） | - |
+| `WATCHMAN_NOTIFY_USERNAME` | 見張り番の通知を送る先のユーザー名 | - |
 | `VITE_API_BASE` | フロントエンドの API ベースURL（本番用） | `''`（相対パス） |
 
 ---
@@ -147,6 +150,8 @@ server/
   dates.test.js
   calendar.js       # カレンダー配信（ICS）の組み立て
   calendar.test.js
+  watchman.js       # 見張り番からの通知の受け口の補助（合言葉の照合・本文の整形）
+  watchman.test.js
 index.html          # / の紹介ページ（静的）
 app.html            # アプリ画面（React）の HTML
 usd-jpy.html        # /usd-jpy のドル円換算ツール（静的）
