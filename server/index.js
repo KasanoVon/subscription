@@ -204,14 +204,14 @@ async function sendRenewalNotifications() {
 }
 
 // 毎朝 9:00 JST (= 0:00 UTC) に通知チェック
-cron.schedule('0 0 * * *', () => {
+const notifyTask = cron.schedule('0 0 * * *', () => {
   console.log('[Cron] 更新通知チェック開始...');
   void sendRenewalNotifications();
 });
 
 // 期限切れセッションの掃除は日次で実行
 // （getAuthUser のクエリは expires_at > now 条件付きなので、掃除が遅れても認証には影響しない）
-cron.schedule('30 0 * * *', () => {
+const cleanupTask = cron.schedule('30 0 * * *', () => {
   console.log('[Cron] 期限切れセッション削除...');
   void deleteExpiredSessions().catch((e) => console.error('[Cron] セッション削除エラー:', e.message));
 });
@@ -755,10 +755,32 @@ if (isProd) {
   });
 }
 
-app.listen(PORT, async () => {
+const server = app.listen(PORT, async () => {
   console.log(`SubNote API running on port ${PORT}`);
   console.log(`DB: ${tursoUrl.startsWith('file:') ? 'local SQLite' : 'Turso cloud'}`);
   const userCount = await db.get('SELECT COUNT(*) as count FROM users');
   console.log(`Users in DB: ${userCount?.count ?? 0}`);
   console.log(`Allowed origins: ${allowedOrigins.join(', ')}`);
 });
+
+// Railway はデプロイの入れ替え時に旧インスタンスへ SIGTERM を送る。
+// 何もしないと Node はシグナルで落ち、Railway が「Deploy Crashed」として通知するため、
+// 受け付け中のリクエストを終えてから正常終了（終了コード 0）する
+let shuttingDown = false;
+function shutdown(signal) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`[Shutdown] ${signal} を受信。終了します...`);
+  notifyTask.stop();
+  cleanupTask.stop();
+  // 長く残る接続で終了が止まらないよう、一定時間で打ち切る
+  const timer = setTimeout(() => process.exit(0), 8000);
+  timer.unref();
+  server.close(() => {
+    client.close();
+    process.exit(0);
+  });
+  server.closeIdleConnections?.();
+}
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));
