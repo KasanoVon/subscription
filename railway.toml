@@ -6,3 +6,5 @@ buildCommand = "npm install && npm run build"
 startCommand = "npm start"
 restartPolicyType = "on_failure"
 restartPolicyMaxRetries = 5
+# 旧インスタンスに SIGTERM を送ってから強制停止（SIGKILL）するまでの秒数（既定は 0 秒）
+drainingSeconds = 10
