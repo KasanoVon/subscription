@@ -18,7 +18,7 @@ npm run build
 # テスト（Vitest。タイムゾーンは vitest.config.ts で Asia/Tokyo に固定）
 npm test
 
-# Railway へのデプロイは git push で自動実行（railway.toml 参照）
+# 本番（ラズパイ）への反映は手作業。git push では反映されない（「本番環境とデプロイ」参照）
 ```
 
 `npm run server` と `npm run dev` は同時起動が必要。
@@ -69,7 +69,7 @@ npm test
 ## Web Push 通知
 
 - VAPID キー: 起動時に DB から読み込み、なければ自動生成して保存
-- cronジョブ: 毎朝 9:00 JST（= 0:00 UTC）に更新日 1日前・3日前のサブスクリプションを通知
+- cronジョブ: 毎朝 9:00 JST（`timezone: 'Asia/Tokyo'` 指定）に更新日 1日前・3日前のサブスクリプションを通知
   - 保存済みの `nextBillingDate` はアプリを開いたときにしか進まないため、判定前に `server/dates.js` の `advanceToCurrent()` で周期ぶん進める（クライアントの `advanceOverdueDates` と同じ結果になることをテストで保証）
 - Android アプリ（Capacitor の WebView）は通常 Push API を持たないため Web Push は届かない見込み（実機未確認）。その場合 `usePushNotifications` の `supported` が false になり、ユーザーメニューの「更新通知」も表示されない
 - 環境変数: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_EMAIL`（省略時は DB 管理）
@@ -121,6 +121,8 @@ npm test
 | `TURSO_DATABASE_URL` | Turso DB URL（未設定時はローカル SQLite） | `file:server/subnote.db` |
 | `TURSO_AUTH_TOKEN` | Turso 認証トークン | - |
 | `ALLOWED_ORIGIN` | 本番の許可オリジン | `https://subnote.taila11db1.ts.net` |
+| `SITE_URL` | 外に見せる URL（canonical・カレンダー配信 URL など） | `ALLOWED_ORIGIN` |
+| `MIGRATION_NOTICE_URL` | 旧環境用。設定すると移転バナーを出し、朝の通知を止める | - |
 | `VAPID_PUBLIC_KEY` | Web Push VAPID 公開鍵（省略時は DB 管理） | - |
 | `VAPID_PRIVATE_KEY` | Web Push VAPID 秘密鍵（省略時は DB 管理） | - |
 | `VAPID_EMAIL` | Web Push 連絡先メール | `noreply@subnote.app` |
@@ -130,12 +132,19 @@ npm test
 
 ---
 
-## デプロイ（Railway）
+## 本番環境とデプロイ（ラズパイ）
 
-`railway.toml` で設定済み:
-- ビルド: `npm install && npm run build`
-- 起動: `npm start`（= `node server/index.js`）
-- 本番では Express がフロントエンドの `dist/` も配信するためサーバー1つのみ起動。
+- 本番はそうたさんのラズパイ（armv7）で動いている。公開 URL は `https://subnote.taila11db1.ts.net/`（Tailscale Funnel）、systemd の `subnote.service` で常駐。データベースは Turso のまま
+- **git push では本番に反映されない**。反映はさよさんの手作業：ローカルでビルド確認 → 変更ファイルを SSH でラズパイの `~/subnote` へ転送 → `systemctl restart subnote.service` → `/health` を確認。作業を報告するときは「push 済み」と「ラズパイへの反映待ち」を分けて伝える
+- ラズパイ（armv7）ではネイティブの libsql が動かないため、リモートの Turso には `@libsql/client/web` で接続する（ローカルの `file:` DB のときだけ `@libsql/client` を動的 import）
+- cron は `timezone: 'Asia/Tokyo'` を指定しているので、サーバーの時計の地域に関係なく日本時間で動く（通知 9:00、セッション掃除 9:30）
+- 外に見せる URL（canonical・OGP・カレンダー配信の URL・ICS 内のリンク）は `SITE_URL`（未設定なら `ALLOWED_ORIGIN`）から作る。リクエストの Host やプロトコルは Funnel 経由だと当てにならないため使わない
+- 本番では Express がフロントエンドの `dist/` も配信するためサーバー1つのみ起動
+
+### 旧環境（Railway、2026-12-20 に解約予定）
+
+- 旧 URL `https://subnote.up.railway.app/` は `MIGRATION_NOTICE_URL` を設定して移転バナーを表示中。このとき旧環境の朝の通知は止まる（同じ Turso を見ているため二重送信を防ぐ）
+- 解約後に片付けるもの：`railway.toml`、`server/index.js` の移転バナー（`MIGRATION_NOTICE_URL`・`injectBanner`）と SIGTERM 対応のコメントの Railway の記述、この節
 
 ---
 

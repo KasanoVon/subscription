@@ -11,13 +11,16 @@ import bcrypt from 'bcryptjs';
 import webpush from 'web-push';
 import cron from 'node-cron';
 import { addDaysToDateStr, getTodayJST, advanceToCurrent } from './dates.js';
-import { buildCalendar } from './calendar.js';
+import { buildCalendar, calendarFeedUrl } from './calendar.js';
 import { renderAppPage } from './pages.js';
 import { isValidSecret, parseNotifyBody } from './watchman.js';
 
 const PORT = Number(process.env.PORT ?? 8787);
 const SESSION_DAYS = 30;
 const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN ?? 'https://subnote.taila11db1.ts.net';
+// 外部に見せる URL（canonical・カレンダー配信の URL など）。リクエストの Host やプロトコルから
+// 組み立てると、プロキシ（Tailscale Funnel）次第で http:// やローカルのホスト名になるため固定する
+const SITE_URL = process.env.SITE_URL ?? ALLOWED_ORIGIN;
 const CAPACITOR_ORIGINS = ['capacitor://localhost', 'https://localhost', 'http://localhost', 'ionic://localhost'];
 const LOCAL_DEV_ORIGINS = ['http://localhost:5173', 'http://localhost:4173'];
 
@@ -215,19 +218,23 @@ const migrationBanner = MIGRATION_NOTICE_URL
   : '';
 const injectBanner = (html) => migrationBanner ? html.replace('</body>', `${migrationBanner}</body>`) : html;
 
-// 毎朝 9:00 JST (= 0:00 UTC) に通知チェック（移転案内モードでは止める）
-const notifyTask = cron.schedule('0 0 * * *', () => {
+// cron の時刻は日本時間で固定する。タイムゾーンを指定しないとサーバーの時計の地域で動くため、
+// UTC の Railway では 9:00 だった通知が、日本時間設定のラズパイでは深夜 0:00 になってしまう
+const CRON_OPTIONS = { timezone: 'Asia/Tokyo' };
+
+// 毎朝 9:00 JST に通知チェック（移転案内モードでは止める）
+const notifyTask = cron.schedule('0 9 * * *', () => {
   if (MIGRATION_NOTICE_URL) return;
   console.log('[Cron] 更新通知チェック開始...');
   void sendRenewalNotifications();
-});
+}, CRON_OPTIONS);
 
 // 期限切れセッションの掃除は日次で実行
 // （getAuthUser のクエリは expires_at > now 条件付きなので、掃除が遅れても認証には影響しない）
-const cleanupTask = cron.schedule('30 0 * * *', () => {
+const cleanupTask = cron.schedule('30 9 * * *', () => {
   console.log('[Cron] 期限切れセッション削除...');
   void deleteExpiredSessions().catch((e) => console.error('[Cron] セッション削除エラー:', e.message));
-});
+}, CRON_OPTIONS);
 
 const isProd = process.env.NODE_ENV === 'production';
 
@@ -624,7 +631,7 @@ app.post('/api/calendar-token', async (req, res) => {
       new Date().toISOString()
     );
     // URL は1回だけ返す（ハッシュしか保存しないので再表示できない）
-    return res.json({ url: `${req.protocol}://${req.get('host')}/api/calendar/${token}.ics` });
+    return res.json({ url: calendarFeedUrl(SITE_URL, token) });
   } catch (error) {
     console.error(error);
     return res.status(500).json({ error: 'server_error' });
@@ -658,7 +665,7 @@ app.get('/api/calendar/:file', async (req, res) => {
     const state = row.state_json ? JSON.parse(row.state_json) : {};
     const ics = buildCalendar(state, {
       today: getTodayJST(),
-      appUrl: `${req.protocol}://${req.get('host')}/app`,
+      appUrl: `${SITE_URL}/app`,
     });
     res.set({
       'Content-Type': 'text/calendar; charset=utf-8',
@@ -762,7 +769,7 @@ app.all('/api/*', (_req, res) => {
 });
 
 if (isProd) {
-  const siteUrl = process.env.SITE_URL ?? ALLOWED_ORIGIN;
+  const siteUrl = SITE_URL;
   const appTemplate = fs.readFileSync(path.join(distPath, 'app.html'), 'utf8');
 
   // アプリ画面のページにはページごとのタイトル・説明文を埋め込んで返す。

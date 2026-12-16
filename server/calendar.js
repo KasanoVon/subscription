@@ -95,6 +95,11 @@ function eventUid(sub, index, date) {
   return `${id || `idx${index}`}-${compactDate(date)}@subnote`;
 }
 
+// 発行するカレンダー配信の URL。サイトの URL（SITE_URL）から作る。末尾の / は1つにそろえる
+export function calendarFeedUrl(siteUrl, token) {
+  return `${siteUrl.replace(/\/+$/, '')}/api/calendar/${token}.ics`;
+}
+
 export function buildCalendar(state, { today, now = new Date(), appUrl = 'https://subnote.taila11db1.ts.net/app' }) {
   const horizonEnd = addMonthsToDateStr(today, HORIZON_MONTHS);
   const stamp = utcStamp(now);

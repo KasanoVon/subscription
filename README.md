@@ -24,7 +24,7 @@
 | バックエンド | Express.js + libSQL (Turso) |
 | 認証 | HTTPOnly Cookie セッション + bcrypt |
 | プッシュ通知 | Web Push API (VAPID) |
-| デプロイ | Railway |
+| デプロイ | Raspberry Pi（systemd + Tailscale Funnel） |
 
 ## 環境変数（本番）
 

@@ -1,5 +1,17 @@
 import { describe, it, expect } from 'vitest';
-import { buildCalendar, upcomingBillingDates, escapeText, foldLine } from './calendar.js';
+import { buildCalendar, upcomingBillingDates, escapeText, foldLine, calendarFeedUrl } from './calendar.js';
+
+describe('calendarFeedUrl', () => {
+  it('サイトの URL から https の配信 URL を作る（末尾の / は重ねない）', () => {
+    const token = `snc_${'a'.repeat(64)}`;
+    expect(calendarFeedUrl('https://subnote.taila11db1.ts.net', token)).toBe(
+      `https://subnote.taila11db1.ts.net/api/calendar/${token}.ics`
+    );
+    expect(calendarFeedUrl('https://subnote.taila11db1.ts.net/', token)).toBe(
+      `https://subnote.taila11db1.ts.net/api/calendar/${token}.ics`
+    );
+  });
+});
 
 const today = '2026-11-23';
 const now = new Date('2026-11-22T16:00:00Z');
