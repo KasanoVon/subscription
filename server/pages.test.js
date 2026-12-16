@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import { renderAppPage, APP_PAGES } from './pages.js';
 
-const SITE = 'https://subnote.up.railway.app';
+const SITE = 'https://subnote.taila11db1.ts.net';
 const template = fs.readFileSync(new URL('../app.html', import.meta.url), 'utf8');
 
 describe('renderAppPage', () => {

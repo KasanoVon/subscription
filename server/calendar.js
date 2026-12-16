@@ -95,7 +95,7 @@ function eventUid(sub, index, date) {
   return `${id || `idx${index}`}-${compactDate(date)}@subnote`;
 }
 
-export function buildCalendar(state, { today, now = new Date(), appUrl = 'https://subnote.up.railway.app/app' }) {
+export function buildCalendar(state, { today, now = new Date(), appUrl = 'https://subnote.taila11db1.ts.net/app' }) {
   const horizonEnd = addMonthsToDateStr(today, HORIZON_MONTHS);
   const stamp = utcStamp(now);
   const exchangeRate = state?.exchangeRate;

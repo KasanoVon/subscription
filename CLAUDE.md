@@ -120,7 +120,7 @@ npm test
 | `NODE_ENV` | `production` で静的ファイル配信を有効化 | - |
 | `TURSO_DATABASE_URL` | Turso DB URL（未設定時はローカル SQLite） | `file:server/subnote.db` |
 | `TURSO_AUTH_TOKEN` | Turso 認証トークン | - |
-| `ALLOWED_ORIGIN` | 本番の許可オリジン | `https://subnote.up.railway.app` |
+| `ALLOWED_ORIGIN` | 本番の許可オリジン | `https://subnote.taila11db1.ts.net` |
 | `VAPID_PUBLIC_KEY` | Web Push VAPID 公開鍵（省略時は DB 管理） | - |
 | `VAPID_PRIVATE_KEY` | Web Push VAPID 秘密鍵（省略時は DB 管理） | - |
 | `VAPID_EMAIL` | Web Push 連絡先メール | `noreply@subnote.app` |

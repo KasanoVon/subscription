@@ -6,7 +6,7 @@ import express from 'express';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import { rateLimit } from 'express-rate-limit';
-import { createClient } from '@libsql/client';
+import { createClient as createWebClient } from '@libsql/client/web';
 import bcrypt from 'bcryptjs';
 import webpush from 'web-push';
 import cron from 'node-cron';
@@ -17,7 +17,7 @@ import { isValidSecret, parseNotifyBody } from './watchman.js';
 
 const PORT = Number(process.env.PORT ?? 8787);
 const SESSION_DAYS = 30;
-const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN ?? 'https://subnote.up.railway.app';
+const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN ?? 'https://subnote.taila11db1.ts.net';
 const CAPACITOR_ORIGINS = ['capacitor://localhost', 'https://localhost', 'http://localhost', 'ionic://localhost'];
 const LOCAL_DEV_ORIGINS = ['http://localhost:5173', 'http://localhost:4173'];
 
@@ -27,6 +27,11 @@ const distPath = path.join(__dirname, '..', 'dist');
 
 // Turso (libSQL) クライアント
 const tursoUrl = process.env.TURSO_DATABASE_URL ?? `file:${path.join(__dirname, 'subnote.db')}`;
+// リモートDBはWebクライアントを使う（armv7等でネイティブlibsqlが使えない環境向け）。
+// ローカルファイルのときだけNodeクライアントを読み込む。
+const createClient = tursoUrl.startsWith('file:')
+  ? (await import('@libsql/client')).createClient
+  : createWebClient;
 const client = createClient({
   url: tursoUrl,
   authToken: process.env.TURSO_AUTH_TOKEN,
@@ -203,8 +208,16 @@ async function sendRenewalNotifications() {
   }
 }
 
-// 毎朝 9:00 JST (= 0:00 UTC) に通知チェック
+// 移転案内モード（旧URL側）: バナーを出し、通知の二重送信を止める
+const MIGRATION_NOTICE_URL = process.env.MIGRATION_NOTICE_URL;
+const migrationBanner = MIGRATION_NOTICE_URL
+  ? `<div style="position:fixed;inset:auto 0 0 0;z-index:9999;background:#111827;color:#fff;padding:14px 16px;text-align:center;font-size:15px;line-height:1.6">SubNoteは移転しました。新しいURLはこちらです → <a href="${MIGRATION_NOTICE_URL}" style="color:#93c5fd;font-weight:bold">${MIGRATION_NOTICE_URL}</a><br>アカウントとデータはそのまま使えます。ブックマークの更新と通知の再登録をお願いします。</div>`
+  : '';
+const injectBanner = (html) => migrationBanner ? html.replace('</body>', `${migrationBanner}</body>`) : html;
+
+// 毎朝 9:00 JST (= 0:00 UTC) に通知チェック（移転案内モードでは止める）
 const notifyTask = cron.schedule('0 0 * * *', () => {
+  if (MIGRATION_NOTICE_URL) return;
   console.log('[Cron] 更新通知チェック開始...');
   void sendRenewalNotifications();
 });
@@ -247,6 +260,12 @@ if (isProd) {
   // ログイン不要の静的ページ（拡張子なしの URL で返す）
   app.get('/usd-jpy', (_req, res) => res.sendFile(path.join(distPath, 'usd-jpy.html')));
   // / は静的な紹介ページ（dist/index.html）がそのまま返る
+  if (MIGRATION_NOTICE_URL) {
+    app.get('/', (_req, res) => {
+      const html = fs.readFileSync(path.join(distPath, 'index.html'), 'utf8');
+      res.type('html').send(injectBanner(html));
+    });
+  }
   app.use(express.static(distPath));
 }
 
@@ -750,7 +769,7 @@ if (isProd) {
   // それ以外は 404（以前は何でも 200 で返していたため、存在しない URL が正常なページに見えていた）
   app.get('*', (req, res) => {
     const html = renderAppPage(appTemplate, req.path, siteUrl);
-    if (html) return res.type('html').send(html);
+    if (html) return res.type('html').send(injectBanner(html));
     return res.status(404).sendFile(path.join(distPath, '404.html'));
   });
 }

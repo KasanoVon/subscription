@@ -2,7 +2,7 @@
 
 サブスクリプションをまとめて管理・更新通知が届く Web アプリ
 
-**→ https://subnote.up.railway.app**
+**→ https://subnote.taila11db1.ts.net**
 
 ---
 

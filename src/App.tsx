@@ -113,7 +113,7 @@ function AppDashboard({ userId, authToken }: { userId: string; authToken: string
               const shareData = {
                 title: 'SubNote - サブスクリプション管理',
                 text: 'サブスクをまとめて管理・通知が届くアプリ',
-                url: 'https://subnote.up.railway.app',
+                url: 'https://subnote.taila11db1.ts.net',
               };
               if (navigator.share) {
                 navigator.share(shareData).catch(() => {});
