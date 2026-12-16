@@ -211,7 +211,7 @@ async function sendRenewalNotifications() {
 // 移転案内モード（旧URL側）: バナーを出し、通知の二重送信を止める
 const MIGRATION_NOTICE_URL = process.env.MIGRATION_NOTICE_URL;
 const migrationBanner = MIGRATION_NOTICE_URL
-  ? `<div style="position:fixed;inset:0 0 auto 0;z-index:9999;background:#111827;color:#fff;padding:14px 16px;text-align:center;font-size:15px;line-height:1.6">SubNoteは移転しました。新しいURLはこちらです → <a href="${MIGRATION_NOTICE_URL}" style="color:#93c5fd;font-weight:bold">${MIGRATION_NOTICE_URL}</a><br>アカウントとデータはそのまま使えます。ブックマークの更新と通知の再登録をお願いします。</div>`
+  ? `<div style="position:fixed;inset:0 0 auto 0;z-index:9999;background:#111827;color:#fff;padding:14px 16px;text-align:center;font-size:15px;line-height:1.6">SubNoteは移転しました。新しいURLはこちらです → <a href="${MIGRATION_NOTICE_URL}" style="color:#93c5fd;font-weight:bold">${MIGRATION_NOTICE_URL}</a><br>アカウントとデータはそのまま使えます。ブックマークの更新と通知の再登録をお願いします。この旧URLは2026年12月20日に閉鎖予定です。</div>`
   : '';
 const injectBanner = (html) => migrationBanner ? html.replace('</body>', `${migrationBanner}</body>`) : html;
 
