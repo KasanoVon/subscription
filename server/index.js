@@ -211,20 +211,12 @@ async function sendRenewalNotifications() {
   }
 }
 
-// 移転案内モード（旧URL側）: バナーを出し、通知の二重送信を止める
-const MIGRATION_NOTICE_URL = process.env.MIGRATION_NOTICE_URL;
-const migrationBanner = MIGRATION_NOTICE_URL
-  ? `<div style="position:fixed;inset:0 0 auto 0;z-index:9999;background:#111827;color:#fff;padding:14px 16px;text-align:center;font-size:15px;line-height:1.6">SubNoteは移転しました。新しいURLはこちらです → <a href="${MIGRATION_NOTICE_URL}" style="color:#93c5fd;font-weight:bold">${MIGRATION_NOTICE_URL}</a><br>アカウントとデータはそのまま使えます。ブックマークの更新と通知の再登録をお願いします。この旧URLは2026年12月20日に閉鎖予定です。</div>`
-  : '';
-const injectBanner = (html) => migrationBanner ? html.replace('</body>', `${migrationBanner}</body>`) : html;
-
 // cron の時刻は日本時間で固定する。タイムゾーンを指定しないとサーバーの時計の地域で動くため、
-// UTC の Railway では 9:00 だった通知が、日本時間設定のラズパイでは深夜 0:00 になってしまう
+// サーバーの設定（UTC か日本時間か）によって通知の時刻がずれてしまう
 const CRON_OPTIONS = { timezone: 'Asia/Tokyo' };
 
-// 毎朝 9:00 JST に通知チェック（移転案内モードでは止める）
+// 毎朝 9:00 JST に通知チェック
 const notifyTask = cron.schedule('0 9 * * *', () => {
-  if (MIGRATION_NOTICE_URL) return;
   console.log('[Cron] 更新通知チェック開始...');
   void sendRenewalNotifications();
 }, CRON_OPTIONS);
@@ -267,12 +259,6 @@ if (isProd) {
   // ログイン不要の静的ページ（拡張子なしの URL で返す）
   app.get('/usd-jpy', (_req, res) => res.sendFile(path.join(distPath, 'usd-jpy.html')));
   // / は静的な紹介ページ（dist/index.html）がそのまま返る
-  if (MIGRATION_NOTICE_URL) {
-    app.get('/', (_req, res) => {
-      const html = fs.readFileSync(path.join(distPath, 'index.html'), 'utf8');
-      res.type('html').send(injectBanner(html));
-    });
-  }
   app.use(express.static(distPath));
 }
 
@@ -776,7 +762,7 @@ if (isProd) {
   // それ以外は 404（以前は何でも 200 で返していたため、存在しない URL が正常なページに見えていた）
   app.get('*', (req, res) => {
     const html = renderAppPage(appTemplate, req.path, siteUrl);
-    if (html) return res.type('html').send(injectBanner(html));
+    if (html) return res.type('html').send(html);
     return res.status(404).sendFile(path.join(distPath, '404.html'));
   });
 }
@@ -789,8 +775,7 @@ const server = app.listen(PORT, async () => {
   console.log(`Allowed origins: ${allowedOrigins.join(', ')}`);
 });
 
-// Railway はデプロイの入れ替え時に旧インスタンスへ SIGTERM を送る。
-// 何もしないと Node はシグナルで落ち、Railway が「Deploy Crashed」として通知するため、
+// systemd（systemctl restart / stop）などから SIGTERM を受けたら、
 // 受け付け中のリクエストを終えてから正常終了（終了コード 0）する
 let shuttingDown = false;
 function shutdown(signal) {

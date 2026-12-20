@@ -122,7 +122,6 @@ npm test
 | `TURSO_AUTH_TOKEN` | Turso 認証トークン | - |
 | `ALLOWED_ORIGIN` | 本番の許可オリジン | `https://subnote.taila11db1.ts.net` |
 | `SITE_URL` | 外に見せる URL（canonical・カレンダー配信 URL など） | `ALLOWED_ORIGIN` |
-| `MIGRATION_NOTICE_URL` | 旧環境用。設定すると移転バナーを出し、朝の通知を止める | - |
 | `VAPID_PUBLIC_KEY` | Web Push VAPID 公開鍵（省略時は DB 管理） | - |
 | `VAPID_PRIVATE_KEY` | Web Push VAPID 秘密鍵（省略時は DB 管理） | - |
 | `VAPID_EMAIL` | Web Push 連絡先メール | `noreply@subnote.app` |
@@ -140,11 +139,7 @@ npm test
 - cron は `timezone: 'Asia/Tokyo'` を指定しているので、サーバーの時計の地域に関係なく日本時間で動く（通知 9:00、セッション掃除 9:30）
 - 外に見せる URL（canonical・OGP・カレンダー配信の URL・ICS 内のリンク）は `SITE_URL`（未設定なら `ALLOWED_ORIGIN`）から作る。リクエストの Host やプロトコルは Funnel 経由だと当てにならないため使わない
 - 本番では Express がフロントエンドの `dist/` も配信するためサーバー1つのみ起動
-
-### 旧環境（Railway、2026-12-20 に解約予定）
-
-- 旧 URL `https://subnote.up.railway.app/` は `MIGRATION_NOTICE_URL` を設定して移転バナーを表示中。このとき旧環境の朝の通知は止まる（同じ Turso を見ているため二重送信を防ぐ）
-- 解約後に片付けるもの：`railway.toml`、`server/index.js` の移転バナー（`MIGRATION_NOTICE_URL`・`injectBanner`）と SIGTERM 対応のコメントの Railway の記述、この節
+- 履歴：2026-12-20 に Railway から移行を完了（旧 URL `subnote.up.railway.app` は閉鎖済み）
 
 ---
 
